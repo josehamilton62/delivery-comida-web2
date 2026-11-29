@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Delivery de Comida - Gestão de Restaurantes</title>
+    <title>Delivery de Comida — Parte 2 (SQLite + MVC)</title>
     <link rel="stylesheet" href="styles/styles.css" />
   </head>
   <body>
@@ -11,29 +11,201 @@
       <header class="topo">
         <h1>Delivery de Comida</h1>
         <p class="subtitulo">
-          Cadastro e listagem de restaurantes parceiros (Parte 1 — API REST em
-          memória)
+          Gestão de restaurantes, cardápios e pedidos com persistência em SQLite
         </p>
+        <nav class="abas" aria-label="Seções do sistema">
+          <button type="button" class="aba ativa" data-aba="itens">
+            Cardápio (Itens)
+          </button>
+          <button type="button" class="aba" data-aba="restaurantes">
+            Restaurantes
+          </button>
+          <button type="button" class="aba" data-aba="pedidos">Pedidos</button>
+        </nav>
       </header>
 
-      <!-- Formulário de cadastro -->
-      <section class="cartao">
-        <h2>Novo restaurante</h2>
-        <form id="formRestaurante" novalidate>
-          <div class="campo">
-            <label for="nome">Nome do restaurante</label>
+      <p id="mensagemGlobal" class="mensagem" role="alert"></p>
+
+      <!-- ================================================================ -->
+      <!-- ABA 1: CARDÁPIO (ITENS COM INNER JOIN DE RESTAURANTES)           -->
+      <!-- ================================================================ -->
+      <div id="secao-itens" class="secao">
+        <section class="cartao">
+          <h2 id="tituloFormItem">Novo item do cardápio</h2>
+          <form id="formItem" novalidate>
+            <input type="hidden" id="itemIdEdicao" />
+
+            <div class="campo">
+              <label for="itemRestaurante">Restaurante</label>
+              <select id="itemRestaurante">
+                <option value="">Selecione um restaurante...</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label for="itemNome">Nome do prato/produto</label>
+              <input
+                type="text"
+                id="itemNome"
+                placeholder="Ex.: Baião de Dois"
+              />
+            </div>
+
+            <div class="campo">
+              <label for="itemPreco">Preço (R$)</label>
+              <input
+                type="number"
+                id="itemPreco"
+                step="0.01"
+                placeholder="Ex.: 35.90"
+              />
+            </div>
+
+            <div class="campo campo-largo">
+              <label for="itemDescricao">Descrição</label>
+              <input
+                type="text"
+                id="itemDescricao"
+                placeholder="Ingredientes ou acompanhamentos"
+              />
+            </div>
+
+            <div class="campo campo-check">
+              <label class="label-check">
+                <input type="checkbox" id="itemDisponivel" checked />
+                Item disponível para pedidos
+              </label>
+            </div>
+
+            <div class="acoes-form">
+              <button type="submit" id="btnSalvarItem" class="botao">
+                Cadastrar item
+              </button>
+              <button
+                type="button"
+                id="btnCancelarItem"
+                class="botao-secundario oculto"
+              >
+                Cancelar edição
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="cartao">
+          <h2>Filtrar cardápio</h2>
+          <div class="filtros">
+            <select id="filtroItemRestaurante">
+              <option value="">Todos os restaurantes</option>
+            </select>
             <input
               type="text"
-              id="nome"
-              placeholder="Ex.: Cantina da Serra"
-              autocomplete="off"
+              id="filtroItemNome"
+              placeholder="Buscar por nome do item..."
             />
+            <button type="button" id="btnFiltrarItens" class="botao-secundario">
+              Filtrar
+            </button>
+            <button
+              type="button"
+              id="btnLimparFiltroItens"
+              class="botao-secundario"
+            >
+              Limpar
+            </button>
           </div>
+        </section>
 
-          <div class="campo">
-            <label for="categoria">Categoria</label>
-            <select id="categoria">
-              <option value="">Selecione...</option>
+        <section class="cartao">
+          <h2>Itens cadastrados</h2>
+          <p id="vazioItens" class="vazio oculto">Nenhum item encontrado.</p>
+          <ul id="listaItens" class="lista"></ul>
+        </section>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- ABA 2: RESTAURANTES (CRUD COMPLETO)                              -->
+      <!-- ================================================================ -->
+      <div id="secao-restaurantes" class="secao oculto">
+        <section class="cartao">
+          <h2 id="tituloFormRest">Novo restaurante</h2>
+          <form id="formRestaurante" novalidate>
+            <input type="hidden" id="restIdEdicao" />
+
+            <div class="campo">
+              <label for="restNome">Nome</label>
+              <input
+                type="text"
+                id="restNome"
+                placeholder="Ex.: Cantina da Serra"
+              />
+            </div>
+
+            <div class="campo">
+              <label for="restCategoria">Categoria</label>
+              <select id="restCategoria">
+                <option value="">Selecione...</option>
+                <option value="brasileira">Brasileira</option>
+                <option value="lanches">Lanches</option>
+                <option value="pizza">Pizza</option>
+                <option value="japonesa">Japonesa</option>
+                <option value="sobremesas">Sobremesas</option>
+                <option value="saudavel">Saudável</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label for="restTaxa">Taxa de entrega (R$)</label>
+              <input
+                type="number"
+                id="restTaxa"
+                step="0.50"
+                placeholder="Ex.: 7.50"
+              />
+            </div>
+
+            <div class="campo">
+              <label for="restTempo">Tempo médio (min)</label>
+              <input
+                type="number"
+                id="restTempo"
+                step="1"
+                placeholder="Ex.: 35"
+              />
+            </div>
+
+            <div class="campo campo-check">
+              <label class="label-check">
+                <input type="checkbox" id="restAberto" checked />
+                Restaurante aberto
+              </label>
+            </div>
+
+            <div class="acoes-form">
+              <button type="submit" id="btnSalvarRest" class="botao">
+                Cadastrar restaurante
+              </button>
+              <button
+                type="button"
+                id="btnCancelarRest"
+                class="botao-secundario oculto"
+              >
+                Cancelar edição
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="cartao">
+          <h2>Filtrar restaurantes</h2>
+          <div class="filtros">
+            <input
+              type="text"
+              id="filtroRestBusca"
+              placeholder="Buscar por nome..."
+            />
+            <select id="filtroRestCategoria">
+              <option value="">Todas as categorias</option>
               <option value="brasileira">Brasileira</option>
               <option value="lanches">Lanches</option>
               <option value="pizza">Pizza</option>
@@ -41,83 +213,110 @@
               <option value="sobremesas">Sobremesas</option>
               <option value="saudavel">Saudável</option>
             </select>
+            <select id="filtroRestAberto">
+              <option value="">Todos os status</option>
+              <option value="true">Somente abertos</option>
+              <option value="false">Somente fechados</option>
+            </select>
+            <button type="button" id="btnFiltrarRest" class="botao-secundario">
+              Filtrar
+            </button>
+            <button
+              type="button"
+              id="btnLimparFiltroRest"
+              class="botao-secundario"
+            >
+              Limpar
+            </button>
           </div>
+        </section>
 
-          <div class="campo">
-            <label for="taxaEntrega">Taxa de entrega (R$)</label>
-            <input
-              type="number"
-              id="taxaEntrega"
-              step="0.50"
-              placeholder="Ex.: 7.50"
-            />
+        <section class="cartao">
+          <h2>Restaurantes cadastrados</h2>
+          <p id="vazioRest" class="vazio oculto">
+            Nenhum restaurante encontrado.
+          </p>
+          <ul id="listaRestaurantes" class="lista"></ul>
+        </section>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- ABA 3: PEDIDOS (CRIAÇÃO, FILTROS ?status= & ?restauranteId=)     -->
+      <!-- ================================================================ -->
+      <div id="secao-pedidos" class="secao oculto">
+        <section class="cartao">
+          <h2>Novo pedido</h2>
+          <form id="formPedido" novalidate>
+            <div class="campo">
+              <label for="pedidoCliente">Cliente</label>
+              <select id="pedidoCliente">
+                <option value="">Selecione o cliente...</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label for="pedidoRestaurante">Restaurante</label>
+              <select id="pedidoRestaurante">
+                <option value="">Selecione o restaurante...</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label for="pedidoItem">Item do cardápio</label>
+              <select id="pedidoItem">
+                <option value="">Escolha um restaurante primeiro...</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label for="pedidoQuantidade">Quantidade</label>
+              <input type="number" id="pedidoQuantidade" value="1" min="1" />
+            </div>
+
+            <div class="acoes-form">
+              <button type="submit" class="botao">Registrar pedido</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="cartao">
+          <h2>Filtrar pedidos</h2>
+          <div class="filtros">
+            <select id="filtroPedidoStatus">
+              <option value="">Todos os status</option>
+              <option value="recebido">Recebido</option>
+              <option value="em preparo">Em preparo</option>
+              <option value="saiu para entrega">Saiu para entrega</option>
+              <option value="entregue">Entregue</option>
+            </select>
+            <select id="filtroPedidoRestaurante">
+              <option value="">Todos os restaurantes</option>
+            </select>
+            <button
+              type="button"
+              id="btnFiltrarPedidos"
+              class="botao-secundario"
+            >
+              Filtrar
+            </button>
+            <button
+              type="button"
+              id="btnLimparFiltroPedidos"
+              class="botao-secundario"
+            >
+              Limpar
+            </button>
           </div>
+        </section>
 
-          <div class="campo">
-            <label for="tempoMedioMin">Tempo médio (min)</label>
-            <input
-              type="number"
-              id="tempoMedioMin"
-              step="1"
-              placeholder="Ex.: 35"
-            />
-          </div>
-
-          <div class="campo campo-check">
-            <label class="label-check">
-              <input type="checkbox" id="aberto" checked />
-              Restaurante aberto para pedidos
-            </label>
-          </div>
-
-          <button type="submit" class="botao">Cadastrar restaurante</button>
-        </form>
-        <p id="mensagem" class="mensagem" role="alert"></p>
-      </section>
-
-      <!-- Filtros -->
-      <section class="cartao">
-        <h2>Filtrar restaurantes</h2>
-        <div class="filtros">
-          <input
-            type="text"
-            id="filtroBusca"
-            placeholder="Buscar por nome..."
-          />
-          <select id="filtroCategoria">
-            <option value="">Todas as categorias</option>
-            <option value="brasileira">Brasileira</option>
-            <option value="lanches">Lanches</option>
-            <option value="pizza">Pizza</option>
-            <option value="japonesa">Japonesa</option>
-            <option value="sobremesas">Sobremesas</option>
-            <option value="saudavel">Saudável</option>
-          </select>
-          <select id="filtroAberto">
-            <option value="">Todos os status</option>
-            <option value="true">Somente abertos</option>
-            <option value="false">Somente fechados</option>
-          </select>
-          <input
-            type="number"
-            id="filtroTempoMax"
-            placeholder="Tempo máx. (min)"
-          />
-          <button type="button" id="btnFiltrar" class="botao-secundario">
-            Aplicar filtros
-          </button>
-          <button type="button" id="btnLimparFiltros" class="botao-secundario">
-            Limpar
-          </button>
-        </div>
-      </section>
-
-      <!-- Listagem -->
-      <section class="cartao">
-        <h2>Restaurantes cadastrados</h2>
-        <p id="vazio" class="vazio oculto">Nenhum restaurante encontrado.</p>
-        <ul id="listaRestaurantes" class="lista"></ul>
-      </section>
+        <section class="cartao">
+          <h2>Pedidos registrados</h2>
+          <p id="vazioPedidos" class="vazio oculto">
+            Nenhum pedido encontrado.
+          </p>
+          <ul id="listaPedidos" class="lista"></ul>
+        </section>
+      </div>
     </main>
 
     <script src="scripts/app.js"></script>
