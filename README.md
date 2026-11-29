@@ -1,38 +1,33 @@
-````markdown
-# Delivery de Comida — API REST e Front-end
+# Delivery de Comida — Plataforma de Restaurantes, Cardápios e Pedidos
 
-**Disciplina:** Desenvolvimento Web 2, IFCE campus Maranguape
+## 1. Sobre o projeto
+
 **Tema:** Tema 2 — Delivery de Comida
-**Equipe:** José Hamilton e Ana Maria
 
-## Integrantes
+Plataforma web na qual restaurantes parceiros gerenciam seus cadastros e cardápios enquanto clientes consultam estabelecimentos, realizam pedidos e acompanham o avanço do status da entrega. Na Parte 2, o sistema passou a persistir os dados em SQLite com chaves estrangeiras, organização em camadas MVC (`models`, `controllers` e `routes`), CORS habilitado e front-end completo rodando no Live Server.
 
-| Nome                                           | Responsabilidade principal                                                                                                                          |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| José Hamilton Meneses Filho (`josehamilton62`) | Configuração do projeto, rotas CRUD, middleware de log, regras de validação, filtros da API e testes no Thunder Client                              |
-| Ana Maria Gonçalves Alves (`anaalves67`)       | Interface web (HTML, CSS e integração com `fetch`), documentação dos endpoints (`docs/api.md`), diagrama Mermaid (`docs/diagrama.md`) e `README.md` |
+## 2. Integrantes
 
-## Sobre o sistema
+| Nome                        | GitHub                                               | Principais responsabilidades                                                                                                                     |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| José Hamilton Meneses Filho | [@josehamilton62](https://github.com/josehamilton62) | Banco de dados SQLite (`db.js`, `seed.js`), camada `models/`, `restaurantes` e `pedidos` (`controllers`/`routes`) e `server.js`                  |
+| Ana Maria Gonçalves Alves   | [@anaalves67](https://github.com/anaalves67)         | `itens` e `clientes` (`controllers`/`routes`), front-end completo no Live Server (`HTML`, `CSS`, `app.js`) e documentação (`README.md`, `docs/`) |
 
-Plataforma de delivery de comida na qual restaurantes parceiros gerenciam seus cadastros e cardápios enquanto clientes consultam estabelecimentos, realizam pedidos e acompanham o status da entrega. Nesta Parte 1, o sistema implementa o CRUD completo em memória da entidade principal `restaurantes`, acompanhado de uma página web para listar, filtrar, cadastrar, atualizar status e excluir estabelecimentos.
+## 3. Tecnologias
 
-## Entidade principal desta parte
+- Node.js e Express
+- SQLite, com `better-sqlite3`
+- `cors`
+- `nodemon` (desenvolvimento)
+- HTML, CSS e JavaScript puro (front-end, executado no Live Server)
 
-**Entidade:** `restaurantes`
+## 4. Como executar
 
-| Campo           | Tipo     | Regras                                                                                                                                   |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | número   | gerado automaticamente pelo servidor (`proximoId`)                                                                                       |
-| `nome`          | texto    | obrigatório, mínimo de 3 caracteres, valor único sem diferenciar maiúsculas/minúsculas ou espaços nas pontas (retorna `409` se repetido) |
-| `categoria`     | texto    | obrigatório, valor restrito à lista: `brasileira`, `lanches`, `pizza`, `japonesa`, `sobremesas`, `saudavel`                              |
-| `aberto`        | booleano | obrigatório (`true` ou `false`)                                                                                                          |
-| `taxaEntrega`   | número   | obrigatório, valor numérico entre `0` e `50` reais                                                                                       |
-| `tempoMedioMin` | número   | obrigatório, número inteiro entre `10` e `180` minutos                                                                                   |
+### 4.1 Backend
 
-## Como instalar e rodar
-
-```text
+```bash
+cd backend
 npm install
-node backend/server.js
+npm run seed      # popula o banco com 6 restaurantes, 12 itens, 4 clientes e 3 pedidos
+npm run dev       # inicia a API em http://localhost:3000
 ```
-````
