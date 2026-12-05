@@ -19,6 +19,11 @@ function lerId(valor) {
 function listarPedidos(req, res) {
   const filtros = {};
 
+  // Regra do Tema 2: cliente (user) vê apenas os próprios pedidos; admin vê todos
+  if (req.session.usuario.papel !== "admin") {
+    filtros.usuarioId = req.session.usuario.id;
+  }
+
   if (req.query.status && req.query.status.trim() !== "") {
     const status = req.query.status.trim().toLowerCase();
     if (!ORDEM_STATUS.includes(status)) {
@@ -47,11 +52,24 @@ function listarPedidos(req, res) {
 
 function buscarPedido(req, res) {
   const id = lerId(req.params.id);
-  if (id === null)
+  if (id === null) {
     return res.status(400).json({ erro: "ID do pedido inválido." });
+  }
 
   const pedido = PedidoModel.buscarPorId(id);
-  if (!pedido) return res.status(404).json({ erro: "Pedido não encontrado." });
+  if (!pedido) {
+    return res.status(404).json({ erro: "Pedido não encontrado." });
+  }
+
+  // Usuário comum não pode visualizar pedido de outro usuário
+  if (
+    req.session.usuario.papel !== "admin" &&
+    pedido.usuarioId !== req.session.usuario.id
+  ) {
+    return res.status(403).json({
+      erro: "Acesso negado: você só pode visualizar os seus próprios pedidos.",
+    });
+  }
 
   return res.json(pedido);
 }
@@ -136,6 +154,7 @@ function criarPedido(req, res) {
 
   const total = Math.round((subtotal + restaurante.taxaEntrega) * 100) / 100;
   const novoPedido = PedidoModel.criar({
+    usuarioId: req.session.usuario.id,
     clienteId,
     restauranteId,
     total,
@@ -147,11 +166,14 @@ function criarPedido(req, res) {
 
 function atualizarStatusPedido(req, res) {
   const id = lerId(req.params.id);
-  if (id === null)
+  if (id === null) {
     return res.status(400).json({ erro: "ID do pedido inválido." });
+  }
 
   const pedido = PedidoModel.buscarPorId(id);
-  if (!pedido) return res.status(404).json({ erro: "Pedido não encontrado." });
+  if (!pedido) {
+    return res.status(404).json({ erro: "Pedido não encontrado." });
+  }
 
   const novoStatus =
     typeof req.body?.status === "string"

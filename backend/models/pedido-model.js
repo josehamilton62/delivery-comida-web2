@@ -3,6 +3,7 @@ const db = require("../db");
 const SELECT_PEDIDOS = `
   SELECT
     p.id,
+    p.usuario_id,
     p.cliente_id,
     c.nome AS cliente,
     c.endereco AS endereco_entrega,
@@ -32,6 +33,7 @@ function anexarItens(row) {
   const itens = db.prepare(SELECT_ITENS_DO_PEDIDO).all(row.id);
   return {
     id: row.id,
+    usuarioId: row.usuario_id,
     clienteId: row.cliente_id,
     cliente: row.cliente,
     enderecoEntrega: row.endereco_entrega,
@@ -44,9 +46,14 @@ function anexarItens(row) {
   };
 }
 
-function listar({ status, restauranteId } = {}) {
+function listar({ status, restauranteId, usuarioId } = {}) {
   let sql = SELECT_PEDIDOS + " WHERE 1 = 1";
   const params = [];
+
+  if (usuarioId !== undefined) {
+    sql += " AND p.usuario_id = ?";
+    params.push(usuarioId);
+  }
 
   if (status) {
     sql += " AND LOWER(p.status) = LOWER(?)";
@@ -71,13 +78,13 @@ function buscarPorId(id) {
 }
 
 const criarComTransacao = db.transaction(
-  ({ clienteId, restauranteId, total, itensResolvidos }) => {
+  ({ usuarioId, clienteId, restauranteId, total, itensResolvidos }) => {
     const infoPedido = db
       .prepare(
-        `INSERT INTO pedidos (cliente_id, restaurante_id, status, total)
-         VALUES (?, ?, 'recebido', ?)`,
+        `INSERT INTO pedidos (usuario_id, cliente_id, restaurante_id, status, total)
+         VALUES (?, ?, ?, 'recebido', ?)`,
       )
-      .run(clienteId, restauranteId, total);
+      .run(usuarioId, clienteId, restauranteId, total);
 
     const pedidoId = infoPedido.lastInsertRowid;
     const stmtItem = db.prepare(

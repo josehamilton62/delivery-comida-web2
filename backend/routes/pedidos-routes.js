@@ -1,10 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const controller = require("../controllers/pedidos-controller");
+const { exigirLogin, exigirPapel } = require("../middlewares/autenticacao");
 
-router.get("/", controller.listarPedidos);
-router.get("/:id", controller.buscarPedido);
-router.post("/", controller.criarPedido);
-router.patch("/:id/status", controller.atualizarStatusPedido);
+// Pedidos exigem login; usuário comum vê só os próprios pedidos; só admin avança status
+router.get("/", exigirLogin, controller.listarPedidos);
+router.get("/:id", exigirLogin, controller.buscarPedido);
+router.post("/", exigirLogin, controller.criarPedido);
+router.patch(
+  "/:id/status",
+  exigirLogin,
+  exigirPapel("admin"),
+  controller.atualizarStatusPedido,
+);
 
 module.exports = router;
