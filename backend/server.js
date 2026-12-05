@@ -1,6 +1,8 @@
 const express = require("express");
 const cors = require("cors");
+const session = require("express-session");
 
+const authRoutes = require("./routes/auth-routes");
 const restaurantesRoutes = require("./routes/restaurantes-routes");
 const itensRoutes = require("./routes/itens-routes");
 const clientesRoutes = require("./routes/clientes-routes");
@@ -9,8 +11,29 @@ const pedidosRoutes = require("./routes/pedidos-routes");
 const app = express();
 const PORT = 3000;
 
-app.use(cors());
+// CORS com credenciais exige a origem exata do front-end (Live Server em localhost:5500)
+app.use(
+  cors({
+    origin: "http://localhost:5500",
+    credentials: true,
+  }),
+);
+
 app.use(express.json());
+
+// Sessões configuradas antes das rotas
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "segredo-de-desenvolvimento",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 1000 * 60 * 60 * 2, // 2 horas
+    },
+  }),
+);
 
 // Middleware global de log de requisições
 app.use((req, res, next) => {
@@ -19,6 +42,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use("/auth", authRoutes);
 app.use("/restaurantes", restaurantesRoutes);
 app.use("/itens", itensRoutes);
 app.use("/clientes", clientesRoutes);
@@ -42,6 +66,6 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(
-    `API Delivery de Comida (SQLite + MVC) rodando em http://localhost:${PORT}`,
+    `API Delivery de Comida (SQLite + MVC + Auth) rodando em http://localhost:${PORT}`,
   );
 });
