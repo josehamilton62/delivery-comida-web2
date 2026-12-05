@@ -1,9 +1,15 @@
 # Diagrama das entidades
 
-Este diagrama representa o modelo relacional implementado em SQLite na Parte 2 do projeto (Tema 2: Delivery de Comida). A entidade `USUARIO` será detalhada na Parte 3.
+Este diagrama representa o modelo relacional completo em SQLite do Projeto Final (Partes 1, 2 e 3 — Tema 2: Delivery de Comida), incluindo a tabela `USUARIO` para autenticação e controle de acesso.
 
 ```mermaid
 erDiagram
+    USUARIO {
+        int id PK
+        string email UK
+        string senha_hash
+        string papel
+    }
     RESTAURANTE {
         int id PK
         string nome UK
@@ -28,6 +34,7 @@ erDiagram
     }
     PEDIDO {
         int id PK
+        int usuario_id FK
         int cliente_id FK
         int restaurante_id FK
         string status
@@ -41,10 +48,8 @@ erDiagram
         int quantidade
         float preco_unitario
     }
-    USUARIO {
-        int id PK
-    }
 
+    USUARIO ||--o{ PEDIDO : registra
     RESTAURANTE ||--o{ ITEM : oferece
     CLIENTE ||--o{ PEDIDO : realiza
     RESTAURANTE ||--o{ PEDIDO : recebe

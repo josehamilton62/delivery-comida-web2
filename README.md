@@ -4,20 +4,21 @@
 
 **Tema:** Tema 2 — Delivery de Comida
 
-Plataforma web na qual restaurantes parceiros gerenciam seus cadastros e cardápios enquanto clientes consultam estabelecimentos, realizam pedidos e acompanham o avanço do status da entrega. Na Parte 2, o sistema passou a persistir os dados em SQLite com chaves estrangeiras, organização em camadas MVC (`models`, `controllers` e `routes`), CORS habilitado e front-end completo rodando no Live Server.
+Plataforma web na qual restaurantes parceiros gerenciam seus cadastros e cardápios enquanto clientes consultam estabelecimentos, realizam pedidos e acompanham o avanço do status da entrega. O sistema reúne API REST em camadas MVC com persistência em SQLite, autenticação com hash `bcrypt` e sessões (`express-session`), controle de acesso por papéis (`user` e `admin`), CORS com credenciais e front-end em modo escuro rodando no Live Server.
 
 ## 2. Integrantes
 
-| Nome                        | GitHub                                               | Principais responsabilidades                                                                                                                     |
-| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| José Hamilton Meneses Filho | [@josehamilton62](https://github.com/josehamilton62) | Banco de dados SQLite (`db.js`, `seed.js`), camada `models/`, `restaurantes` e `pedidos` (`controllers`/`routes`) e `server.js`                  |
-| Ana Maria Gonçalves Alves   | [@anaalves67](https://github.com/anaalves67)         | `itens` e `clientes` (`controllers`/`routes`), front-end completo no Live Server (`HTML`, `CSS`, `app.js`) e documentação (`README.md`, `docs/`) |
+| Nome                        | GitHub                                               | Principais responsabilidades                                                                                                                                                                   |
+| --------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| José Hamilton Meneses Filho | [@josehamilton62](https://github.com/josehamilton62) | Banco SQLite (`db.js`, `seed.js`), camada `models/`, autenticação (`usuario-model`, `auth-controller`, `auth-routes`, `middlewares/autenticacao`), `server.js` e rotas de restaurantes/pedidos |
+| Ana Maria Gonçalves Alves   | [@anaalves67](https://github.com/anaalves67)         | Controllers e rotas protegidas (`itens`, `clientes`, regras de dono em `pedidos`), front-end completo com login/cadastro/papel no Live Server e documentação (`README.md`, `docs/`)            |
 
 ## 3. Tecnologias
 
 - Node.js e Express
 - SQLite, com `better-sqlite3`
-- `cors`
+- `cors` (com `credentials: true`)
+- `bcrypt` (hash de senhas) e `express-session` (sessões com cookie `httpOnly`)
 - `nodemon` (desenvolvimento)
 - HTML, CSS e JavaScript puro (front-end, executado no Live Server)
 
@@ -28,6 +29,6 @@ Plataforma web na qual restaurantes parceiros gerenciam seus cadastros e cardáp
 ```bash
 cd backend
 npm install
-npm run seed      # popula o banco com 6 restaurantes, 12 itens, 4 clientes e 3 pedidos
+npm run seed      # popula o banco com dados de exemplo e usuários de teste
 npm run dev       # inicia a API em http://localhost:3000
 ```
