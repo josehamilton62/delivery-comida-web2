@@ -1,5 +1,5 @@
+// URL completa da API (front-end no Live Server em http://localhost:5500)
 const API = "http://localhost:3000";
-
 const ORDEM_STATUS = [
   "recebido",
   "em preparo",
@@ -7,10 +7,26 @@ const ORDEM_STATUS = [
   "entregue",
 ];
 
+// Estado do usuário autenticado (null quando não logado)
+let usuarioAtual = null;
+
+// Elementos de autenticação e feedback
 const mensagemGlobal = document.getElementById("mensagemGlobal");
+const painelAuth = document.getElementById("painelAuth");
+const barraUsuario = document.getElementById("barraUsuario");
+const usuarioEmail = document.getElementById("usuarioEmail");
+const usuarioPapel = document.getElementById("usuarioPapel");
+const btnSair = document.getElementById("btnSair");
+const formLogin = document.getElementById("formLogin");
+const loginEmail = document.getElementById("loginEmail");
+const loginSenha = document.getElementById("loginSenha");
+const formCadastro = document.getElementById("formCadastro");
+const cadEmail = document.getElementById("cadEmail");
+const cadSenha = document.getElementById("cadSenha");
 
 // Navegação por abas
 const botoesAba = document.querySelectorAll(".aba");
+const abaPedidos = document.getElementById("abaPedidos");
 const secoes = {
   itens: document.getElementById("secao-itens"),
   restaurantes: document.getElementById("secao-restaurantes"),
@@ -18,6 +34,7 @@ const secoes = {
 };
 
 // Elementos: Cardápio (Itens)
+const cartaoFormItem = document.getElementById("cartaoFormItem");
 const formItem = document.getElementById("formItem");
 const tituloFormItem = document.getElementById("tituloFormItem");
 const itemIdEdicao = document.getElementById("itemIdEdicao");
@@ -36,6 +53,7 @@ const listaItens = document.getElementById("listaItens");
 const vazioItens = document.getElementById("vazioItens");
 
 // Elementos: Restaurantes
+const cartaoFormRest = document.getElementById("cartaoFormRest");
 const formRestaurante = document.getElementById("formRestaurante");
 const tituloFormRest = document.getElementById("tituloFormRest");
 const restIdEdicao = document.getElementById("restIdEdicao");
@@ -68,8 +86,38 @@ const btnFiltrarPedidos = document.getElementById("btnFiltrarPedidos");
 const btnLimparFiltroPedidos = document.getElementById(
   "btnLimparFiltroPedidos",
 );
+const tituloListaPedidos = document.getElementById("tituloListaPedidos");
 const listaPedidos = document.getElementById("listaPedidos");
 const vazioPedidos = document.getElementById("vazioPedidos");
+
+// Função centralizada de fetch com credentials: 'include' em TODAS as requisições
+async function requisitar(caminho, opcoes = {}) {
+  const resposta = await fetch(API + caminho, {
+    credentials: "include",
+    ...opcoes,
+  });
+
+  if (resposta.status === 204) {
+    return null;
+  }
+
+  let dados = null;
+  try {
+    dados = await resposta.json();
+  } catch (e) {
+    dados = null;
+  }
+
+  if (!resposta.ok) {
+    const erro = new Error(
+      (dados && dados.erro) || `Erro HTTP ${resposta.status}`,
+    );
+    erro.status = resposta.status;
+    throw erro;
+  }
+
+  return dados;
+}
 
 function formatarReais(valor) {
   return Number(valor).toLocaleString("pt-BR", {
@@ -103,32 +151,141 @@ function preencherSelect(selectEl, lista, textoPadrao, obterRotulo) {
   if (valorAnterior) selectEl.value = valorAnterior;
 }
 
-// ============================================================================
-// NAVEGAÇÃO POR ABAS
-// ============================================================================
+function ativarAba(nomeAba) {
+  for (const b of botoesAba) {
+    b.classList.toggle("ativa", b.dataset.aba === nomeAba);
+  }
+  for (const chave in secoes) {
+    secoes[chave].classList.toggle("oculto", chave !== nomeAba);
+  }
+}
+
 for (const botao of botoesAba) {
   botao.addEventListener("click", () => {
-    const alvo = botao.dataset.aba;
-    for (const b of botoesAba) b.classList.toggle("ativa", b === botao);
-    for (const chave in secoes) {
-      secoes[chave].classList.toggle("oculto", chave !== alvo);
-    }
+    ativarAba(botao.dataset.aba);
     exibirMensagem("");
   });
 }
+
+// ============================================================================
+// AUTENTICAÇÃO E ATUALIZAÇÃO DA INTERFACE POR PAPEL
+// ============================================================================
+function aplicarInterfacePorPapel(usuario) {
+  usuarioAtual = usuario;
+  const logado = Boolean(usuario);
+  const ehAdmin = logado && usuario.papel === "admin";
+
+  painelAuth.classList.toggle("oculto", logado);
+  barraUsuario.classList.toggle("oculto", !logado);
+
+  if (logado) {
+    usuarioEmail.textContent = usuario.email;
+    usuarioPapel.textContent = usuario.papel;
+  } else {
+    usuarioEmail.textContent = "";
+    usuarioPapel.textContent = "";
+  }
+
+  // Formulários de cadastro/edição e aba de pedidos só aparecem para quem está logado
+  cartaoFormItem.classList.toggle("oculto", !logado);
+  cartaoFormRest.classList.toggle("oculto", !logado);
+  abaPedidos.classList.toggle("oculto", !logado);
+
+  if (!logado) {
+    resetarFormItem();
+    resetarFormRest();
+    if (!secoes.pedidos.classList.contains("oculto")) {
+      ativarAba("itens");
+    }
+    listaPedidos.textContent = "";
+  } else {
+    tituloListaPedidos.textContent = ehAdmin
+      ? "Todos os pedidos (visão administrador)"
+      : "Meus pedidos";
+  }
+}
+
+async function verificarSessao() {
+  try {
+    const usuario = await requisitar("/auth/me");
+    aplicarInterfacePorPapel(usuario);
+  } catch (erro) {
+    // 401 significa apenas que não há sessão ativa
+    aplicarInterfacePorPapel(null);
+    if (!erro.status) {
+      exibirMensagem(
+        "Não foi possível conectar à API em http://localhost:3000. Abra o front-end por http://localhost:5500 e verifique se o servidor está rodando.",
+        "erro",
+      );
+    }
+  }
+}
+
+formLogin.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const usuario = await requisitar("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: loginEmail.value,
+        senha: loginSenha.value,
+      }),
+    });
+    formLogin.reset();
+    aplicarInterfacePorPapel(usuario);
+    exibirMensagem(
+      `Bem-vindo(a), ${usuario.email} (${usuario.papel})!`,
+      "sucesso",
+    );
+    await recarregarDadosTela();
+  } catch (erro) {
+    exibirMensagem(erro.message || "Erro ao fazer login.", "erro");
+  }
+});
+
+formCadastro.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const novo = await requisitar("/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: cadEmail.value,
+        senha: cadSenha.value,
+      }),
+    });
+    loginEmail.value = novo.email;
+    formCadastro.reset();
+    exibirMensagem(
+      `Conta "${novo.email}" criada com papel "${novo.papel}". Agora faça login ao lado!`,
+      "sucesso",
+    );
+  } catch (erro) {
+    exibirMensagem(erro.message || "Erro ao cadastrar usuário.", "erro");
+  }
+});
+
+btnSair.addEventListener("click", async () => {
+  try {
+    await requisitar("/auth/logout", { method: "POST" });
+    aplicarInterfacePorPapel(null);
+    exibirMensagem("Sessão encerrada com sucesso.", "sucesso");
+    await recarregarDadosTela();
+  } catch (erro) {
+    exibirMensagem(erro.message || "Erro ao encerrar sessão.", "erro");
+  }
+});
 
 // ============================================================================
 // CARREGAMENTO DOS SELECTS DE APOIO (RESTAURANTES E CLIENTES)
 // ============================================================================
 async function carregarSelectsDeApoio() {
   try {
-    const [respRest, respCli] = await Promise.all([
-      fetch(`${API}/restaurantes`),
-      fetch(`${API}/clientes`),
+    const [restaurantes, clientes] = await Promise.all([
+      requisitar("/restaurantes"),
+      requisitar("/clientes"),
     ]);
-
-    const restaurantes = await respRest.json();
-    const clientes = await respCli.json();
 
     preencherSelect(
       itemRestaurante,
@@ -162,14 +319,14 @@ async function carregarSelectsDeApoio() {
     );
   } catch (erro) {
     exibirMensagem(
-      "Não foi possível conectar à API em http://localhost:3000. O servidor está rodando?",
+      erro.message || "Não foi possível carregar os dados iniciais.",
       "erro",
     );
   }
 }
 
 // ============================================================================
-// SEÇÃO 1: CARDÁPIO (ITENS) - LISTAR, CADASTRAR, EDITAR, EXCLUIR E FILTRAR
+// SEÇÃO 1: CARDÁPIO (ITENS)
 // ============================================================================
 function resetarFormItem() {
   formItem.reset();
@@ -225,27 +382,32 @@ function criarCardItem(item) {
 
   divInfo.appendChild(divCab);
   divInfo.appendChild(detalhes);
-
-  const divAcoes = document.createElement("div");
-  divAcoes.classList.add("acoes-item");
-
-  const btnEditar = document.createElement("button");
-  btnEditar.type = "button";
-  btnEditar.classList.add("btn-acao");
-  btnEditar.textContent = "Editar";
-  btnEditar.addEventListener("click", () => iniciarEdicaoItem(item));
-
-  const btnExcluir = document.createElement("button");
-  btnExcluir.type = "button";
-  btnExcluir.classList.add("btn-excluir");
-  btnExcluir.textContent = "Excluir";
-  btnExcluir.addEventListener("click", () => excluirItem(item.id));
-
-  divAcoes.appendChild(btnEditar);
-  divAcoes.appendChild(btnExcluir);
-
   li.appendChild(divInfo);
-  li.appendChild(divAcoes);
+
+  // Botão Editar aparece para qualquer logado; Excluir aparece somente para admin
+  if (usuarioAtual) {
+    const divAcoes = document.createElement("div");
+    divAcoes.classList.add("acoes-item");
+
+    const btnEditar = document.createElement("button");
+    btnEditar.type = "button";
+    btnEditar.classList.add("btn-acao");
+    btnEditar.textContent = "Editar";
+    btnEditar.addEventListener("click", () => iniciarEdicaoItem(item));
+    divAcoes.appendChild(btnEditar);
+
+    if (usuarioAtual.papel === "admin") {
+      const btnExcluir = document.createElement("button");
+      btnExcluir.type = "button";
+      btnExcluir.classList.add("btn-excluir");
+      btnExcluir.textContent = "Excluir";
+      btnExcluir.addEventListener("click", () => excluirItem(item.id));
+      divAcoes.appendChild(btnExcluir);
+    }
+
+    li.appendChild(divAcoes);
+  }
+
   return li;
 }
 
@@ -257,40 +419,28 @@ async function carregarItens() {
     params.set("nome", filtroItemNome.value.trim());
 
   const query = params.toString();
-  const url = query ? `${API}/itens?${query}` : `${API}/itens`;
+  const caminho = query ? `/itens?${query}` : "/itens";
 
   try {
-    const resp = await fetch(url);
-    const dados = await resp.json();
-
-    if (!resp.ok) {
-      exibirMensagem(dados.erro || "Erro ao listar itens.", "erro");
-      return;
-    }
-
+    const dados = await requisitar(caminho);
     listaItens.textContent = "";
     for (const item of dados) {
       listaItens.appendChild(criarCardItem(item));
     }
     vazioItens.classList.toggle("oculto", dados.length > 0);
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao carregar cardápio.", "erro");
+    exibirMensagem(erro.message || "Erro ao carregar cardápio.", "erro");
   }
 }
 
 async function excluirItem(id) {
   try {
-    const resp = await fetch(`${API}/itens/${id}`, { method: "DELETE" });
-    if (!resp.ok) {
-      const dados = await resp.json();
-      exibirMensagem(dados.erro || "Não foi possível excluir o item.", "erro");
-      return;
-    }
+    await requisitar(`/itens/${id}`, { method: "DELETE" });
     exibirMensagem("Item excluído com sucesso.", "sucesso");
     if (Number(itemIdEdicao.value) === id) resetarFormItem();
     carregarItens();
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao excluir item.", "erro");
+    exibirMensagem(erro.message || "Não foi possível excluir o item.", "erro");
   }
 }
 
@@ -305,21 +455,15 @@ formItem.addEventListener("submit", async (e) => {
     disponivel: itemDisponivel.checked,
   };
 
-  const url = idEditando ? `${API}/itens/${idEditando}` : `${API}/itens`;
+  const caminho = idEditando ? `/itens/${idEditando}` : "/itens";
   const metodo = idEditando ? "PUT" : "POST";
 
   try {
-    const resp = await fetch(url, {
+    const corpo = await requisitar(caminho, {
       method: metodo,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const corpo = await resp.json();
-
-    if (!resp.ok) {
-      exibirMensagem(corpo.erro || "Erro ao salvar item.", "erro");
-      return;
-    }
 
     exibirMensagem(
       idEditando
@@ -330,7 +474,7 @@ formItem.addEventListener("submit", async (e) => {
     resetarFormItem();
     carregarItens();
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao salvar item.", "erro");
+    exibirMensagem(erro.message || "Erro ao salvar item.", "erro");
   }
 });
 
@@ -344,7 +488,7 @@ btnLimparFiltroItens.addEventListener("click", () => {
 });
 
 // ============================================================================
-// SEÇÃO 2: RESTAURANTES - LISTAR, CADASTRAR, EDITAR, EXCLUIR E FILTRAR
+// SEÇÃO 2: RESTAURANTES
 // ============================================================================
 function resetarFormRest() {
   formRestaurante.reset();
@@ -401,27 +545,31 @@ function criarCardRestaurante(rest) {
 
   divInfo.appendChild(divCab);
   divInfo.appendChild(detalhes);
-
-  const divAcoes = document.createElement("div");
-  divAcoes.classList.add("acoes-item");
-
-  const btnEditar = document.createElement("button");
-  btnEditar.type = "button";
-  btnEditar.classList.add("btn-acao");
-  btnEditar.textContent = "Editar";
-  btnEditar.addEventListener("click", () => iniciarEdicaoRest(rest));
-
-  const btnExcluir = document.createElement("button");
-  btnExcluir.type = "button";
-  btnExcluir.classList.add("btn-excluir");
-  btnExcluir.textContent = "Excluir";
-  btnExcluir.addEventListener("click", () => excluirRestaurante(rest.id));
-
-  divAcoes.appendChild(btnEditar);
-  divAcoes.appendChild(btnExcluir);
-
   li.appendChild(divInfo);
-  li.appendChild(divAcoes);
+
+  if (usuarioAtual) {
+    const divAcoes = document.createElement("div");
+    divAcoes.classList.add("acoes-item");
+
+    const btnEditar = document.createElement("button");
+    btnEditar.type = "button";
+    btnEditar.classList.add("btn-acao");
+    btnEditar.textContent = "Editar";
+    btnEditar.addEventListener("click", () => iniciarEdicaoRest(rest));
+    divAcoes.appendChild(btnEditar);
+
+    if (usuarioAtual.papel === "admin") {
+      const btnExcluir = document.createElement("button");
+      btnExcluir.type = "button";
+      btnExcluir.classList.add("btn-excluir");
+      btnExcluir.textContent = "Excluir";
+      btnExcluir.addEventListener("click", () => excluirRestaurante(rest.id));
+      divAcoes.appendChild(btnExcluir);
+    }
+
+    li.appendChild(divAcoes);
+  }
+
   return li;
 }
 
@@ -434,44 +582,32 @@ async function carregarRestaurantes() {
   if (filtroRestAberto.value) params.set("aberto", filtroRestAberto.value);
 
   const query = params.toString();
-  const url = query ? `${API}/restaurantes?${query}` : `${API}/restaurantes`;
+  const caminho = query ? `/restaurantes?${query}` : "/restaurantes";
 
   try {
-    const resp = await fetch(url);
-    const dados = await resp.json();
-
-    if (!resp.ok) {
-      exibirMensagem(dados.erro || "Erro ao carregar restaurantes.", "erro");
-      return;
-    }
-
+    const dados = await requisitar(caminho);
     listaRestaurantes.textContent = "";
     for (const r of dados) {
       listaRestaurantes.appendChild(criarCardRestaurante(r));
     }
     vazioRest.classList.toggle("oculto", dados.length > 0);
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao carregar restaurantes.", "erro");
+    exibirMensagem(erro.message || "Erro ao carregar restaurantes.", "erro");
   }
 }
 
 async function excluirRestaurante(id) {
   try {
-    const resp = await fetch(`${API}/restaurantes/${id}`, { method: "DELETE" });
-    if (!resp.ok) {
-      const dados = await resp.json();
-      exibirMensagem(
-        dados.erro || "Não foi possível excluir restaurante.",
-        "erro",
-      );
-      return;
-    }
+    await requisitar(`/restaurantes/${id}`, { method: "DELETE" });
     exibirMensagem("Restaurante excluído com sucesso.", "sucesso");
     if (Number(restIdEdicao.value) === id) resetarFormRest();
     await carregarSelectsDeApoio();
     carregarRestaurantes();
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao excluir restaurante.", "erro");
+    exibirMensagem(
+      erro.message || "Não foi possível excluir restaurante.",
+      "erro",
+    );
   }
 }
 
@@ -487,23 +623,15 @@ formRestaurante.addEventListener("submit", async (e) => {
       restTempo.value.trim() === "" ? null : Number(restTempo.value),
   };
 
-  const url = idEditando
-    ? `${API}/restaurantes/${idEditando}`
-    : `${API}/restaurantes`;
+  const caminho = idEditando ? `/restaurantes/${idEditando}` : "/restaurantes";
   const metodo = idEditando ? "PUT" : "POST";
 
   try {
-    const resp = await fetch(url, {
+    const corpo = await requisitar(caminho, {
       method: metodo,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const corpo = await resp.json();
-
-    if (!resp.ok) {
-      exibirMensagem(corpo.erro || "Erro ao salvar restaurante.", "erro");
-      return;
-    }
 
     exibirMensagem(
       idEditando
@@ -516,7 +644,7 @@ formRestaurante.addEventListener("submit", async (e) => {
     carregarRestaurantes();
     carregarItens();
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao salvar restaurante.", "erro");
+    exibirMensagem(erro.message || "Erro ao salvar restaurante.", "erro");
   }
 });
 
@@ -531,7 +659,7 @@ btnLimparFiltroRest.addEventListener("click", () => {
 });
 
 // ============================================================================
-// SEÇÃO 3: PEDIDOS - CRIAR, FILTRAR (?status= & ?restauranteId=) E AVANÇAR STATUS
+// SEÇÃO 3: PEDIDOS (LOGADO VÊ SEUS PEDIDOS; ADMIN AVANÇA STATUS)
 // ============================================================================
 pedidoRestaurante.addEventListener("change", async () => {
   const restId = pedidoRestaurante.value;
@@ -545,8 +673,7 @@ pedidoRestaurante.addEventListener("change", async () => {
     return;
   }
   try {
-    const resp = await fetch(`${API}/restaurantes/${restId}/itens`);
-    const itens = await resp.json();
+    const itens = await requisitar(`/restaurantes/${restId}/itens`);
     preencherSelect(
       pedidoItem,
       itens,
@@ -555,7 +682,10 @@ pedidoRestaurante.addEventListener("change", async () => {
         `${i.nome} — ${formatarReais(i.preco)}${i.disponivel ? "" : " (Indisponível)"}`,
     );
   } catch (erro) {
-    exibirMensagem("Erro ao carregar itens do restaurante.", "erro");
+    exibirMensagem(
+      erro.message || "Erro ao carregar itens do restaurante.",
+      "erro",
+    );
   }
 });
 
@@ -596,12 +726,19 @@ function criarCardPedido(pedido) {
   divInfo.appendChild(divCab);
   divInfo.appendChild(det1);
   divInfo.appendChild(det2);
+  li.appendChild(divInfo);
 
-  const divAcoes = document.createElement("div");
-  divAcoes.classList.add("acoes-item");
-
+  // Somente admin pode avançar o status do pedido
   const indiceAtual = ORDEM_STATUS.indexOf(pedido.status);
-  if (indiceAtual >= 0 && indiceAtual < ORDEM_STATUS.length - 1) {
+  if (
+    usuarioAtual &&
+    usuarioAtual.papel === "admin" &&
+    indiceAtual >= 0 &&
+    indiceAtual < ORDEM_STATUS.length - 1
+  ) {
+    const divAcoes = document.createElement("div");
+    divAcoes.classList.add("acoes-item");
+
     const proximoStatus = ORDEM_STATUS[indiceAtual + 1];
     const btnAvancar = document.createElement("button");
     btnAvancar.type = "button";
@@ -611,14 +748,15 @@ function criarCardPedido(pedido) {
       avancarStatusPedido(pedido.id, proximoStatus),
     );
     divAcoes.appendChild(btnAvancar);
+    li.appendChild(divAcoes);
   }
 
-  li.appendChild(divInfo);
-  li.appendChild(divAcoes);
   return li;
 }
 
 async function carregarPedidos() {
+  if (!usuarioAtual) return;
+
   const params = new URLSearchParams();
   if (filtroPedidoStatus.value) params.set("status", filtroPedidoStatus.value);
   if (filtroPedidoRestaurante.value) {
@@ -626,49 +764,37 @@ async function carregarPedidos() {
   }
 
   const query = params.toString();
-  const url = query ? `${API}/pedidos?${query}` : `${API}/pedidos`;
+  const caminho = query ? `/pedidos?${query}` : "/pedidos";
 
   try {
-    const resp = await fetch(url);
-    const dados = await resp.json();
-
-    if (!resp.ok) {
-      exibirMensagem(dados.erro || "Erro ao carregar pedidos.", "erro");
-      return;
-    }
-
+    const dados = await requisitar(caminho);
     listaPedidos.textContent = "";
     for (const p of dados) {
       listaPedidos.appendChild(criarCardPedido(p));
     }
     vazioPedidos.classList.toggle("oculto", dados.length > 0);
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao carregar pedidos.", "erro");
+    exibirMensagem(erro.message || "Erro ao carregar pedidos.", "erro");
   }
 }
 
 async function avancarStatusPedido(id, novoStatus) {
   try {
-    const resp = await fetch(`${API}/pedidos/${id}/status`, {
+    const dados = await requisitar(`/pedidos/${id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: novoStatus }),
     });
-    const dados = await resp.json();
-    if (!resp.ok) {
-      exibirMensagem(
-        dados.erro || "Não foi possível atualizar status.",
-        "erro",
-      );
-      return;
-    }
     exibirMensagem(
       `Pedido #${id} atualizado para "${dados.status}".`,
       "sucesso",
     );
     carregarPedidos();
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao atualizar status.", "erro");
+    exibirMensagem(
+      erro.message || "Não foi possível atualizar status.",
+      "erro",
+    );
   }
 }
 
@@ -690,16 +816,11 @@ formPedido.addEventListener("submit", async (e) => {
   };
 
   try {
-    const resp = await fetch(`${API}/pedidos`, {
+    const corpo = await requisitar("/pedidos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const corpo = await resp.json();
-    if (!resp.ok) {
-      exibirMensagem(corpo.erro || "Erro ao registrar pedido.", "erro");
-      return;
-    }
     exibirMensagem(
       `Pedido #${corpo.id} criado! Total calculado no servidor: ${formatarReais(corpo.total)}.`,
       "sucesso",
@@ -708,7 +829,7 @@ formPedido.addEventListener("submit", async (e) => {
     pedidoQuantidade.value = 1;
     carregarPedidos();
   } catch (erro) {
-    exibirMensagem("Erro de conexão ao registrar pedido.", "erro");
+    exibirMensagem(erro.message || "Erro ao registrar pedido.", "erro");
   }
 });
 
@@ -723,13 +844,18 @@ btnLimparFiltroPedidos.addEventListener("click", () => {
 // ============================================================================
 // INICIALIZAÇÃO
 // ============================================================================
-async function iniciar() {
+async function recarregarDadosTela() {
   await carregarSelectsDeApoio();
-  await Promise.all([
-    carregarItens(),
-    carregarRestaurantes(),
-    carregarPedidos(),
-  ]);
+  const promessas = [carregarItens(), carregarRestaurantes()];
+  if (usuarioAtual) {
+    promessas.push(carregarPedidos());
+  }
+  await Promise.all(promessas);
+}
+
+async function iniciar() {
+  await verificarSessao();
+  await recarregarDadosTela();
 }
 
 iniciar();

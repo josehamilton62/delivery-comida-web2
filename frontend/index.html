@@ -3,16 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Delivery de Comida — Parte 2 (SQLite + MVC)</title>
+    <title>Delivery de Comida — Parte 3 (SQLite + MVC + Autenticação)</title>
     <link rel="stylesheet" href="styles/styles.css" />
   </head>
   <body>
     <main class="app">
       <header class="topo">
-        <h1>Delivery de Comida</h1>
-        <p class="subtitulo">
-          Gestão de restaurantes, cardápios e pedidos com persistência em SQLite
-        </p>
+        <div class="topo-linha">
+          <div>
+            <h1>Delivery de Comida</h1>
+            <p class="subtitulo">
+              Gestão de restaurantes, cardápios e pedidos com autenticação e
+              controle de acesso
+            </p>
+          </div>
+
+          <!-- Barra de status da sessão (visível quando logado) -->
+          <div id="barraUsuario" class="barra-usuario oculto">
+            <div class="usuario-info">
+              <strong id="usuarioEmail"></strong>
+              <span id="usuarioPapel" class="badge papel"></span>
+            </div>
+            <button type="button" id="btnSair" class="botao-secundario">
+              Sair
+            </button>
+          </div>
+        </div>
+
         <nav class="abas" aria-label="Seções do sistema">
           <button type="button" class="aba ativa" data-aba="itens">
             Cardápio (Itens)
@@ -20,9 +37,78 @@
           <button type="button" class="aba" data-aba="restaurantes">
             Restaurantes
           </button>
-          <button type="button" class="aba" data-aba="pedidos">Pedidos</button>
+          <button
+            type="button"
+            id="abaPedidos"
+            class="aba oculto"
+            data-aba="pedidos"
+          >
+            Pedidos
+          </button>
         </nav>
       </header>
+
+      <!-- Painel de Login e Cadastro (visível quando deslogado) -->
+      <section id="painelAuth" class="cartao painel-auth">
+        <div class="auth-grade">
+          <div>
+            <h2>Entrar</h2>
+            <form id="formLogin" class="form-auth" novalidate>
+              <div class="campo">
+                <label for="loginEmail">E-mail</label>
+                <input
+                  type="email"
+                  id="loginEmail"
+                  placeholder="user@delivery.com"
+                  autocomplete="username"
+                />
+              </div>
+              <div class="campo">
+                <label for="loginSenha">Senha</label>
+                <input
+                  type="password"
+                  id="loginSenha"
+                  placeholder="Digite sua senha"
+                  autocomplete="current-password"
+                />
+              </div>
+              <button type="submit" class="botao">Entrar</button>
+            </form>
+          </div>
+
+          <div class="auth-divisor">
+            <h2>Criar conta</h2>
+            <form id="formCadastro" class="form-auth" novalidate>
+              <div class="campo">
+                <label for="cadEmail">E-mail</label>
+                <input
+                  type="email"
+                  id="cadEmail"
+                  placeholder="novo@exemplo.com"
+                  autocomplete="email"
+                />
+              </div>
+              <div class="campo">
+                <label for="cadSenha">Senha (mín. 6 caracteres)</label>
+                <input
+                  type="password"
+                  id="cadSenha"
+                  placeholder="Mínimo 6 caracteres"
+                  autocomplete="new-password"
+                />
+              </div>
+              <button type="submit" class="botao-secundario botao-full">
+                Cadastrar usuário
+              </button>
+            </form>
+          </div>
+        </div>
+        <p class="dica-auth">
+          Visitantes podem consultar restaurantes e cardápios livremente. Faça
+          login para cadastrar, editar ou fazer pedidos; somente administradores
+          podem excluir registros e avançar o status de pedidos.
+        </p>
+      </section>
 
       <p id="mensagemGlobal" class="mensagem" role="alert"></p>
 
@@ -30,7 +116,7 @@
       <!-- ABA 1: CARDÁPIO (ITENS COM INNER JOIN DE RESTAURANTES)           -->
       <!-- ================================================================ -->
       <div id="secao-itens" class="secao">
-        <section class="cartao">
+        <section id="cartaoFormItem" class="cartao oculto">
           <h2 id="tituloFormItem">Novo item do cardápio</h2>
           <form id="formItem" novalidate>
             <input type="hidden" id="itemIdEdicao" />
@@ -127,7 +213,7 @@
       <!-- ABA 2: RESTAURANTES (CRUD COMPLETO)                              -->
       <!-- ================================================================ -->
       <div id="secao-restaurantes" class="secao oculto">
-        <section class="cartao">
+        <section id="cartaoFormRest" class="cartao oculto">
           <h2 id="tituloFormRest">Novo restaurante</h2>
           <form id="formRestaurante" novalidate>
             <input type="hidden" id="restIdEdicao" />
@@ -241,7 +327,7 @@
       </div>
 
       <!-- ================================================================ -->
-      <!-- ABA 3: PEDIDOS (CRIAÇÃO, FILTROS ?status= & ?restauranteId=)     -->
+      <!-- ABA 3: PEDIDOS (EXIGE LOGIN; ADMIN AVANÇA STATUS)                -->
       <!-- ================================================================ -->
       <div id="secao-pedidos" class="secao oculto">
         <section class="cartao">
@@ -310,7 +396,7 @@
         </section>
 
         <section class="cartao">
-          <h2>Pedidos registrados</h2>
+          <h2 id="tituloListaPedidos">Pedidos registrados</h2>
           <p id="vazioPedidos" class="vazio oculto">
             Nenhum pedido encontrado.
           </p>
