@@ -12,6 +12,13 @@ db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
 db.exec(`
+  CREATE TABLE IF NOT EXISTS usuarios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    senha_hash TEXT NOT NULL,
+    papel TEXT NOT NULL DEFAULT 'user' CHECK (papel IN ('user', 'admin'))
+  );
+
   CREATE TABLE IF NOT EXISTS restaurantes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -41,11 +48,13 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS pedidos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER,
     cliente_id INTEGER NOT NULL,
     restaurante_id INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'recebido',
     total REAL NOT NULL,
     criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
     FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE RESTRICT,
     FOREIGN KEY (restaurante_id) REFERENCES restaurantes(id) ON DELETE RESTRICT
   );

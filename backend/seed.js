@@ -1,5 +1,26 @@
+// Popula o banco com dados iniciais e usuários de teste. Execute: npm run seed
 const db = require("./db");
+const bcrypt = require("bcrypt");
 
+// 1. Usuários de teste (senhas gravadas somente como hash bcrypt custo 10)
+const inserirUsuario = db.prepare(`
+  INSERT OR IGNORE INTO usuarios (email, senha_hash, papel)
+  VALUES (?, ?, ?)
+`);
+
+let usuariosInseridos = 0;
+for (const [email, senha, papel] of [
+  ["admin@delivery.com", "admin123", "admin"],
+  ["user@delivery.com", "user123", "user"],
+]) {
+  usuariosInseridos += inserirUsuario.run(
+    email,
+    bcrypt.hashSync(senha, 10),
+    papel,
+  ).changes;
+}
+
+// 2. Restaurantes
 const restaurantes = [
   ["Sabor do Sertão", "brasileira", 1, 7.5, 35],
   ["Forno & Massa Pizzaria", "pizza", 1, 9.0, 45],
@@ -23,7 +44,7 @@ const buscarRestaurante = db.prepare(
   "SELECT id, taxa_entrega FROM restaurantes WHERE nome = ?",
 );
 
-// 12 itens de cardápio ligados aos restaurantes por chave estrangeira
+// 3. 12 itens de cardápio ligados aos restaurantes por chave estrangeira
 const itens = [
   [
     "Sabor do Sertão",
@@ -124,6 +145,7 @@ for (const [nomeRest, nome, descricao, preco, disponivel] of itens) {
   }
 }
 
+// 4. Clientes
 const clientes = [
   [
     "Ana Maria Gonçalves",
@@ -157,13 +179,14 @@ for (const c of clientes) {
   clientesInseridos += inserirCliente.run(...c).changes;
 }
 
-// Popula 3 pedidos iniciais apenas se a tabela pedidos estiver vazia
+// 5. Pedidos iniciais vinculados aos usuários de teste
 const totalPedidos = db
   .prepare("SELECT COUNT(*) AS qtd FROM pedidos")
   .get().qtd;
 let pedidosInseridos = 0;
 
 if (totalPedidos === 0) {
+  const buscarUsuario = db.prepare("SELECT id FROM usuarios WHERE email = ?");
   const buscarCliente = db.prepare(
     "SELECT id FROM clientes WHERE telefone = ?",
   );
@@ -171,17 +194,18 @@ if (totalPedidos === 0) {
     "SELECT id, preco FROM itens WHERE restaurante_id = ? AND nome = ?",
   );
   const inserirPedido = db.prepare(
-    "INSERT INTO pedidos (cliente_id, restaurante_id, status, total) VALUES (?, ?, ?, ?)",
+    "INSERT INTO pedidos (usuario_id, cliente_id, restaurante_id, status, total) VALUES (?, ?, ?, ?, ?)",
   );
   const inserirItemPedido = db.prepare(
     "INSERT INTO itens_pedido (pedido_id, item_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
   );
 
   const criarPedidoSeed = db.transaction(
-    (telefoneCliente, nomeRest, status, listaItens) => {
+    (emailUsuario, telefoneCliente, nomeRest, status, listaItens) => {
+      const usu = buscarUsuario.get(emailUsuario);
       const cli = buscarCliente.get(telefoneCliente);
       const rest = buscarRestaurante.get(nomeRest);
-      if (!cli || !rest) return;
+      if (!usu || !cli || !rest) return;
 
       let somaItens = 0;
       const resolvidos = [];
@@ -199,7 +223,7 @@ if (totalPedidos === 0) {
       }
 
       const total = Math.round((somaItens + rest.taxa_entrega) * 100) / 100;
-      const info = inserirPedido.run(cli.id, rest.id, status, total);
+      const info = inserirPedido.run(usu.id, cli.id, rest.id, status, total);
 
       for (const r of resolvidos) {
         inserirItemPedido.run(
@@ -213,20 +237,39 @@ if (totalPedidos === 0) {
     },
   );
 
-  criarPedidoSeed("(85) 99111-2233", "Sabor do Sertão", "em preparo", [
-    ["Baião de Dois Completo", 1],
-    ["Suco de Caju 500ml", 2],
-  ]);
-  criarPedidoSeed("(85) 99222-3344", "Forno & Massa Pizzaria", "recebido", [
-    ["Pizza Calabresa G", 1],
-  ]);
-  criarPedidoSeed("(85) 99333-4455", "Maranguape Burger House", "entregue", [
-    ["Smash Serra Duplo", 2],
-    ["Batata Rústica com Alecrim", 1],
-  ]);
+  // Pedidos pertencentes ao usuário comum (user@delivery.com)
+  criarPedidoSeed(
+    "user@delivery.com",
+    "(85) 99111-2233",
+    "Sabor do Sertão",
+    "em preparo",
+    [
+      ["Baião de Dois Completo", 1],
+      ["Suco de Caju 500ml", 2],
+    ],
+  );
+  criarPedidoSeed(
+    "user@delivery.com",
+    "(85) 99222-3344",
+    "Forno & Massa Pizzaria",
+    "recebido",
+    [["Pizza Calabresa G", 1]],
+  );
+  // Pedido pertencente ao admin (permite testar 403 quando user tenta acessar GET /pedidos/3)
+  criarPedidoSeed(
+    "admin@delivery.com",
+    "(85) 99333-4455",
+    "Maranguape Burger House",
+    "entregue",
+    [
+      ["Smash Serra Duplo", 2],
+      ["Batata Rústica com Alecrim", 1],
+    ],
+  );
 }
 
-console.log(`Seed concluído:`);
+console.log("Seed concluído:");
+console.log(`- Usuários inseridos: ${usuariosInseridos}`);
 console.log(`- Restaurantes inseridos: ${restInseridos}`);
 console.log(`- Itens inseridos: ${itensInseridos}`);
 console.log(`- Clientes inseridos: ${clientesInseridos}`);
