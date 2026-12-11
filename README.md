@@ -32,3 +32,8 @@ npm install
 npm run seed      # popula o banco com dados de exemplo e usuários de teste
 npm run dev       # inicia a API em http://localhost:3000
 ```
+
+
+https://github.com/user-attachments/assets/20bc1c2f-6242-4918-a2c8-3d22d6e50e8c
+
+
